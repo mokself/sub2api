@@ -447,7 +447,7 @@ docker compose up -d
   ```
 
 - **上游自带会失败的单元测试。** 下面两个 `internal/service` 里的测试用纯上游代码跑也会失败，和 fork 无关。全量跑单元测试看到它们失败时不用排查，同步上游后再看是否已修复：
-  - `TestOllamaProbeCallback_StaleLongDoesNotOverrideNewShort`：2026-11-09（`6b4b37db4`）、2026-11-11（`530c5e3a4`）、2026-11-18（`2af3f1e15`）和 2026-11-22（`328db26f4`，0.2.24）都会失败。2026-11-30（`f53641e53`，0.2.26）起时好时坏：纯上游代码单独跑 6 次失败 4 次，用 `-count=5` 在同一进程里连跑则每次都失败，fork 合并后的表现相同；
+  - `TestOllamaProbeCallback_StaleLongDoesNotOverrideNewShort`：2026-11-09（`6b4b37db4`）、2026-11-11（`530c5e3a4`）、2026-11-18（`2af3f1e15`）和 2026-11-22（`328db26f4`，0.2.24）都会失败。2026-11-30（`f53641e53`，0.2.26）起时好时坏：纯上游代码单独跑 6 次失败 4 次，用 `-count=5` 在同一进程里连跑则每次都失败，fork 合并后的表现相同；2026-12-03（`874e1b337`，0.2.27）纯上游单独跑仍是 6 次失败 4 次；
   - `TestCommandCodeGatewayPassesThroughCatalogProtocols`：2026-11-11（`530c5e3a4`）起，全量跑时时好时坏，单独跑能通过。它用了全局的模型协议缓存，应该是和并行的其他测试互相影响；2026-11-18 那次纯上游跑通过、fork 跑失败，测试本身和 fork 代码无关；2026-11-22（0.2.24）全量跑又失败一次，单独跑通过。
 - **fork 的测试在不在 CI 里：**
   - 后端测试打了 `unit` / `integration` 构建标签，会跟着上游 CI 的 `make test-unit` / `make test-integration` 一起跑；
