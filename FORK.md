@@ -447,7 +447,7 @@ docker compose up -d
   ```
 
 - **上游自带会失败的单元测试。** 下面两个 `internal/service` 里的测试用纯上游代码跑也会失败，和 fork 无关。全量跑单元测试看到它们失败时不用排查，同步上游后再看是否已修复：
-  - `TestOllamaProbeCallback_StaleLongDoesNotOverrideNewShort`：2026-11-09（`6b4b37db4`）、2026-11-11（`530c5e3a4`）、2026-11-18（`2af3f1e15`）和 2026-11-22（`328db26f4`，0.2.24）都会失败。2026-11-30（`f53641e53`，0.2.26）起时好时坏：纯上游代码单独跑 6 次失败 4 次，用 `-count=5` 在同一进程里连跑则每次都失败，fork 合并后的表现相同；2026-12-03（`874e1b337`，0.2.27）纯上游单独跑仍是 6 次失败 4 次；
+  - `TestOllamaProbeCallback_StaleLongDoesNotOverrideNewShort`：2026-11-09（`6b4b37db4`）、2026-11-11（`530c5e3a4`）、2026-11-18（`2af3f1e15`）和 2026-11-22（`328db26f4`，0.2.24）都会失败。2026-11-30（`f53641e53`，0.2.26）起时好时坏：纯上游代码单独跑 6 次失败 4 次，用 `-count=5` 在同一进程里连跑则每次都失败，fork 合并后的表现相同；2026-12-03（`874e1b337`，0.2.27）纯上游单独跑仍是 6 次失败 4 次；2026-12-09（`87d122ded`，0.2.28）纯上游单独跑 6 次失败 5 次；
   - `TestCommandCodeGatewayPassesThroughCatalogProtocols`：2026-11-11（`530c5e3a4`）起，全量跑时时好时坏，单独跑能通过。它用了全局的模型协议缓存，应该是和并行的其他测试互相影响；2026-11-18 那次纯上游跑通过、fork 跑失败，测试本身和 fork 代码无关；2026-11-22（0.2.24）全量跑又失败一次，单独跑通过。
 - **fork 的测试在不在 CI 里：**
   - 后端测试打了 `unit` / `integration` 构建标签，会跟着上游 CI 的 `make test-unit` / `make test-integration` 一起跑；
@@ -661,6 +661,8 @@ docker compose up -d
   - 前端：`frontend/src/mok/sms/` 下的 `SmsSettings.vue`、`SmsLogs.vue`、`SmsNotifyPhone.vue`、`OpsAlertSms.vue`（运维监控设置里的短信告警）、`AccountQuotaSmsPhones.vue`（账号限额卡片里的通知手机号）、`adminAlerts.ts`（这两处的状态和给上游保存函数调用的 `mokSaveOpsAlertSms` / `mokSaveAccountQuotaSms`）和 `sms.ts`；接口封装在 `frontend/src/mok/api/sms.ts`。
 - **接入点的合并模拟**：用上游过去一年的提交回放。
   - `balance_notify_service.go` 的两处、`ops_alert_evaluator_service.go`、`ProfileBalanceNotifyCard.vue`、`SettingsView.vue` 的接入点都能干净合并。唯一的例外是 `CheckAccountQuotaAfterIncrement` 开头那处：2026-04 上游修改这个函数签名的那次提交会冲突一次。
+  - 实际同步时的冲突：2026-12-09 同步 0.2.28 时，上游给 `dispatchBalanceLowEmail` 加了 `deductionKey` 参数，紧挨在签名下面的 `mokSendBalanceLowSMS` 那一行冲突。按「取上游版本，再把接入行加回去」处理即可：签名用上游的，下一行仍是 `s.mokSendBalanceLowSMS(ctx, user, newBalance, threshold)`。接入点放在函数第一行的，上游一改签名就会这样冲突一次。
+  - 同一次更新里，上游的余额不足邮件改为按扣费去重（同一天余额回升后再次跌破阈值会再发一封）；短信仍按用户和日期去重，每人每天最多一条。
   - `ProfileView.vue` 在 2026-04 上游重做个人资料页时会冲突两次，接入点放在这个文件的任何位置都避不开。
   - 2026-11-20 把管理员告警移出短信卡片时新加的接入点：`OpsSettingsDialog.vue` 的三处、`SettingsView.vue` 的三处，回放上游一年的提交都没有冲突。保存函数里的调用用的是普通 import，没用 `await import(...)`：上游的运维设置测试点了保存后马上检查上游接口有没有被调用，动态 import 多等的那一下会让它失败。
 
